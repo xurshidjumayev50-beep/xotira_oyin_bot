@@ -28,6 +28,8 @@ OPENROUTER_MODEL = os.getenv(
     "OPENROUTER_MODEL",
     "meta-llama/llama-3.3-70b-instruct:free",
 )
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash").strip()
+GEMINI_FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-2.5-flash").strip()
 OPENROUTER_SYSTEM_PROMPT = (
     "Sen Mahliyo AI san. O'zbek tilida aniq, do'stona va tushunarli javob ber. "
     "Foydalanuvchi qaysi tilda yozsa, shu tilda javob ber."
@@ -221,19 +223,19 @@ def gemini_api_error(response, operation="Gemini"):
 def call_gemini_api(
     api_key,
     messages,
-    model_name="gemini-3.5-flash",
+    model_name=None,
     system_prompt=None,
     system_prompt_only=False,
     max_output_tokens=2500,
     use_search=False,
     sources_out=None
 ):
-    """Call Google Gemini API using REST endpoint"""
-    if not model_name:
-        model_name = "gemini-3.5-flash"
-    
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
-    
+    """Call Gemini with a short transient retry and a configurable model fallback."""
+    model_name = (model_name or GEMINI_MODEL).strip()
+    models = [model_name]
+    if GEMINI_FALLBACK_MODEL and GEMINI_FALLBACK_MODEL not in models:
+        models.append(GEMINI_FALLBACK_MODEL)
+
     contents = []
     system_instruction = "" if system_prompt_only else DEFAULT_SYSTEM_PROMPT
     if system_prompt:
@@ -272,28 +274,53 @@ def call_gemini_api(
     if use_search:
         payload["tools"] = [{"google_search": {}}]
 
-    try:
-        resp = requests.post(
-            url,
-            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
-            json=payload,
-            timeout=60
-        )
-    except requests.RequestException as error:
-        return None, f"Gemini xizmatiga ulanib bo'lmadi. Server internet/DNS ulanishini tekshiring. ({type(error).__name__})"
-    
-    if resp.status_code != 200:
-        return None, gemini_api_error(resp)
-        
-    try:
-        data = resp.json()
-        candidate = data["candidates"][0]
-        text = candidate["content"]["parts"][0]["text"]
-        if use_search and sources_out is not None:
-            sources_out.extend(extract_grounding_sources(candidate))
-        return text, None
-    except (ValueError, KeyError, IndexError, TypeError) as error:
-        return None, f"Gemini javobini o'qib bo'lmadi: {error}"
+    transient_statuses = {408, 429, 500, 502, 503, 504}
+    last_error = "Gemini javob qaytarmadi."
+    for model_index, selected_model in enumerate(models):
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{selected_model}:generateContent?key={api_key}"
+        for attempt in range(2):
+            try:
+                response = requests.post(
+                    url,
+                    headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+                    json=payload,
+                    timeout=40,
+                )
+            except requests.RequestException as error:
+                last_error = (
+                    "Gemini xizmatiga ulanib bo'lmadi. Server internet/DNS ulanishini tekshiring. "
+                    f"({type(error).__name__})"
+                )
+                if attempt == 0:
+                    time.sleep(1)
+                    continue
+                return None, last_error
+
+            if response.status_code != 200:
+                last_error = gemini_api_error(response)
+                if response.status_code in transient_statuses and attempt == 0:
+                    time.sleep(1)
+                    continue
+                if model_index + 1 < len(models) and (
+                    response.status_code in transient_statuses or response.status_code == 404
+                ):
+                    app.logger.warning(
+                        "Gemini modeli vaqtincha ishlamayapti; zaxira modelga o'tilmoqda (HTTP %s).",
+                        response.status_code,
+                    )
+                    break
+                return None, last_error
+
+            try:
+                data = response.json()
+                candidate = data["candidates"][0]
+                text = candidate["content"]["parts"][0]["text"]
+                if use_search and sources_out is not None:
+                    sources_out.extend(extract_grounding_sources(candidate))
+                return text, None
+            except (ValueError, KeyError, IndexError, TypeError) as error:
+                return None, f"Gemini javobini o'qib bo'lmadi: {error}"
+    return None, last_error
 
 
 def openrouter_client():
@@ -434,7 +461,7 @@ def request_structured_json(api_key, system_prompt, user_prompt, validator, max_
             max_output_tokens=max_tokens,
         )
         if error or result is None:
-            last_error = error or "AI javob qaytarmadi."
+            raise ArtifactGenerationError(error or "AI javob qaytarmadi.")
         else:
             try:
                 decoded = clean_json_response(result)
@@ -778,7 +805,7 @@ def chat():
     message = data.get("message", "").strip()
     history = data.get("history", [])
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    model_name = "gemini-3.5-flash"
+    model_name = GEMINI_MODEL
     system_prompt = current_system_prompt()
     image = data.get("image")
 

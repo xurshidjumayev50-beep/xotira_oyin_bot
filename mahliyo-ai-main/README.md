@@ -136,12 +136,14 @@ Sidebar'dagi **Tarjima** paneli matnni avtomatik aniqlash yoki O'zbek lotin, O'z
 ## 🔑 API Kalitlarini Sozlash
 
 1. Oddiy matnli chat uchun [OpenRouter](https://openrouter.ai/keys) sahifasidan API kalit oling. `.env` faylida `OPENROUTER_API_KEY` qiymatini belgilang. Model `OPENROUTER_MODEL` orqali tanlanadi va faqat `:free` bilan tugaydigan model ishlatiladi.
-2. Gemini kalitini [Google AI Studio](https://aistudio.google.com/app/apikey) sahifasidan oling. U OpenRouter fallback'i, rasm tahlili, qidiruv, tarjima va JSON asosida hujjat/jadval yaratish uchun ishlatiladi.
+2. Gemini kalitini [Google AI Studio](https://aistudio.google.com/app/apikey) sahifasidan oling. U OpenRouter fallback'i, rasm tahlili, qidiruv, tarjima va JSON asosida hujjat/jadval yaratish uchun ishlatiladi. Asosiy model band bo'lsa, `GEMINI_FALLBACK_MODEL` ishlatiladi; vaqtinchalik 429/5xx xatolarida qisqa qayta urinish ham bor.
 3. Kalitlarni `.env` yoki deployment muhit o'zgaruvchilarida saqlang. `.env.example`da faqat bo'sh qiymatlar bor; `.env` Git'ga qo'shilmaydi. Admin panel `/admin` yo'lida, paroli esa `ADMIN_PASSWORD` muhit o'zgaruvchisida bo'ladi. Brauzerga kalit kiritish imkoniyati yo'q.
 ```env
 OPENROUTER_API_KEY=
 OPENROUTER_MODEL=meta-llama/llama-3.3-70b-instruct:free
 GEMINI_API_KEY=AIzaSy...
+GEMINI_MODEL=gemini-3.5-flash
+GEMINI_FALLBACK_MODEL=gemini-2.5-flash
 ADMIN_PASSWORD=
 RATELIMIT_STORAGE_URI=memory://
 PUBLIC_BASE_URL=https://mahliyo-ai-2.onrender.com
