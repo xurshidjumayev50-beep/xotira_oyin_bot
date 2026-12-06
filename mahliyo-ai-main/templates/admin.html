@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Mahliyo AI — Admin</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="admin-page">
+  <main class="admin-shell">
+    <a class="admin-back-link" href="/">Mahliyo AI</a>
+    <section class="admin-panel" aria-labelledby="adminTitle">
+      <header class="admin-heading">
+        <p>MAHLIYO AI</p>
+        <h1 id="adminTitle">Admin paneli</h1>
+      </header>
+
+      <form id="adminLoginForm" class="admin-form">
+        <label for="adminPassword">Admin paroli</label>
+        <input id="adminPassword" type="password" autocomplete="current-password" required>
+        <button class="btn-primary" type="submit">Kirish</button>
+      </form>
+
+      <section id="adminSettings" class="admin-settings" hidden>
+        <div class="admin-key-row">
+          <span id="geminiKeyStatus">Gemini kaliti holati yuklanmoqda...</span>
+          <button id="testGeminiKey" class="btn-secondary" type="button">Kalitni tekshirish</button>
+        </div>
+        <label for="adminModel">OpenRouter modeli</label>
+        <input id="adminModel" type="text" autocomplete="off" required>
+        <label for="adminSystemPrompt">System Prompt</label>
+        <textarea id="adminSystemPrompt" rows="9" required></textarea>
+        <div class="admin-actions">
+          <button id="saveAdminSettings" class="btn-primary" type="button">Sozlamalarni saqlash</button>
+          <button id="adminLogout" class="btn-secondary" type="button">Chiqish</button>
+        </div>
+      </section>
+
+      <p id="adminStatus" class="admin-status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+  <script src="/static/js/admin.js"></script>
+</body>
+</html>
